@@ -1,12 +1,120 @@
-# Canonical host: https://mimice.hr (https, no www).
-# Collapses both http-> https and www -> non-www into a single redirect hop,
-# so Google always sees one canonical URL instead of a redirect chain.
-# Only takes effect on the Hostinger-served copy of this site (deployed via
-# its GitHub auto-deploy) — GitHub Pages ignores .htaccess entirely.
-RewriteEngine On
+# =====================================================================
+#  mimice.hr – Apache / LiteSpeed (Hostinger)
+#  Ova datoteka se kopira u dist/ pri buildu i deploya u public_html.
+# =====================================================================
 
-RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
-RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+Options -Indexes -MultiViews
+DirectoryIndex index.html
+AddDefaultCharset UTF-8
+AddCharset UTF-8 .html .css .js .json .xml .txt .svg
 
-RewriteCond %{HTTPS} off
-RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# ---------- Vlastita 404 stranica ----------
+ErrorDocument 404 /404.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # ---------- HTTPS + bez "www" ----------
+  # (ako Hostinger već sam preusmjerava na HTTPS, ova pravila ne smetaju)
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteRule ^ https://mimice.hr%{REQUEST_URI} [L,R=301]
+
+  RewriteCond %{HTTP_HOST} ^www\.mimice\.hr$ [NC]
+  RewriteRule ^ https://mimice.hr%{REQUEST_URI} [L,R=301]
+
+  # ---------- Stare adrese mimice.hr (stranica apartmana prije selidbe) ----------
+  # Početna / i /en/ sada su naslovnice Mimica, pa se ne preusmjeravaju na apartmane.
+  RewriteRule ^((?:en/)?pages/(?:stan|istok)\.html|privacy\.html|terms\.html)$ /hr/smjestaj/apartmani-jadranka/$1 [L,R=301]
+  RewriteRule ^((?:en/)?pages)/?$ /hr/smjestaj/apartmani-jadranka/ [L,R=301]
+  RewriteRule ^(images/[\w-]+\.(?:jpg|png|ico))$ /hr/smjestaj/apartmani-jadranka/$1 [L,R=301]
+  RewriteRule ^index\.html$ /hr/ [L,R=302]
+
+  # ---------- Korijen → hrvatska verzija ----------
+  # Privremeno 302: preglednici ga ne pamte, pa se stara stranica može vratiti. Kad se nova potvrdi, staviti 301.
+  RewriteRule ^$ /hr/ [L,R=302]
+
+  # ---------- Kosa crta na kraju URL-a ----------
+  # /hr/plaze → /hr/plaze/ (samo ako postoji odgovarajuća mapa)
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteCond %{REQUEST_URI} !/$
+  RewriteRule ^(.*)$ /$1/ [L,R=301]
+
+  # Bez ekstenzije i bez završne kose crte, a mapa ne postoji → pokušaj s /
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_URI} !\.[a-zA-Z0-9]{1,6}$
+  RewriteCond %{REQUEST_URI} !/$
+  RewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}/index.html -f
+  RewriteRule ^(.*)$ /$1/ [L,R=301]
+
+  # Skrivene datoteke (.git i sl.) nisu dostupne
+  RewriteRule (^|/)\.(?!well-known/) - [F,L]
+</IfModule>
+
+# ---------- MIME tipovi ----------
+<IfModule mod_mime.c>
+  AddType image/avif .avif
+  AddType image/webp .webp
+  AddType image/svg+xml .svg
+  AddType font/woff2 .woff2
+  AddType application/manifest+json .webmanifest
+  AddType text/plain .txt
+  AddType application/xml .xml
+</IfModule>
+
+# ---------- Kompresija ----------
+<IfModule mod_brotli.c>
+  AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/xml application/xml application/javascript text/javascript application/json image/svg+xml application/manifest+json
+</IfModule>
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml application/xml application/javascript text/javascript application/json image/svg+xml application/manifest+json
+</IfModule>
+
+# ---------- Cache ----------
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresDefault "access plus 1 hour"
+  ExpiresByType text/html "access plus 0 seconds"
+  ExpiresByType application/xml "access plus 1 hour"
+  ExpiresByType text/plain "access plus 1 hour"
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType text/javascript "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType image/avif "access plus 30 days"
+  ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType image/jpeg "access plus 30 days"
+  ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/svg+xml "access plus 30 days"
+</IfModule>
+
+<IfModule mod_headers.c>
+  # Astro assetovi imaju hash u imenu → mogu se cacheirati zauvijek
+  # (npr. /_astro/index.BbXyz12_.css)
+  <FilesMatch "\.[A-Za-z0-9_-]{8}\.(js|css|woff2|svg|avif|webp|png|jpe?g)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "public, max-age=0, must-revalidate"
+  </FilesMatch>
+
+  # Zauzeti datumi Apartmana Jadranka mijenjaju se svaki dan
+  <FilesMatch "^availability-(stan|istok)\.json$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+
+  # ---------- Sigurnosni headeri ----------
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=(), usb=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  # HSTS bez includeSubDomains (da ne utječe na apartmani.mimice.hr i druge poddomene)
+  Header always set Strict-Transport-Security "max-age=31536000"
+  # CSP: karte (OpenStreetMap), prognoza (Open-Meteo), karta i upiti Apartmana Jadranka (Google Maps, Formspree), Google Analytics (samo uz pristanak)
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://www.googletagmanager.com https://*.google-analytics.com; font-src 'self'; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://formspree.io https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.google.com; frame-src https://www.google.com https://maps.google.com; form-action 'self' https://formspree.io; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests"
+  Header unset X-Powered-By
+</IfModule>
