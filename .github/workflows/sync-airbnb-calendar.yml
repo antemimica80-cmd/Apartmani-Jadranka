@@ -26,7 +26,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 jobs:
   sync:
@@ -76,13 +75,3 @@ jobs:
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-
-      # A push made with the default GITHUB_TOKEN does not itself trigger
-      # other workflows (GitHub's loop-prevention), so the Pages deploy
-      # would otherwise stay stale until someone re-runs it by hand —
-      # trigger it explicitly whenever this sync actually changed the data.
-      - name: Trigger site redeploy
-        if: steps.commit.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run deploy-pages.yml --ref main
