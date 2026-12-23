@@ -89,6 +89,8 @@ ErrorDocument 404 /404.html
   ExpiresByType image/jpeg "access plus 30 days"
   ExpiresByType image/png "access plus 30 days"
   ExpiresByType image/svg+xml "access plus 30 days"
+  # Ime videa sadrži broj inačice; novi video dobiva novo ime
+  ExpiresByType video/mp4 "access plus 30 days"
 </IfModule>
 
 <IfModule mod_headers.c>
