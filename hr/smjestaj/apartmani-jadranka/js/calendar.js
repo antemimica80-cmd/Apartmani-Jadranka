@@ -4,9 +4,9 @@
 // data-unit="stan|istok"> tells this script which apartment it's rendering
 // for, which availability JSON to load, and which pricing table to use.
 //
-// Blocked dates come from ../data/availability-<unit>.json, which is
-// refreshed daily by the "Sync Airbnb Calendars" GitHub Actions workflow
-// (see .github/workflows/sync-airbnb-calendar.yml). This file only reads it.
+// Blocked dates come from ../data/kalendar.php, which reads the "kalendar"
+// branch refreshed daily by the "Sync Airbnb Calendars" GitHub Actions
+// workflow. ../data/availability-<unit>.json is the fallback copy.
 //
 // PRICING: Airbnb does not expose per-date rates via iCal, so seasonal prices
 // are defined manually below. Edit PRICING_CONFIG_BY_UNIT to match real rates
@@ -125,12 +125,22 @@
     // deeper than /pages/..., so the relative path to the shared data/
     // folder at the site root needs one extra "../" there.
     var dataPrefix = /\/en\/pages\//.test(location.pathname) ? '../../data/' : '../data/';
+    // kalendar.php has the newest dates without a site deploy; the JSON file
+    // published with the site is the fallback when it is unavailable.
     var path = dataPrefix + 'availability-' + state.unit + '.json';
-    return fetch(path, { cache: 'no-store' })
-      .then(function (res) {
-        if (!res.ok) throw new Error(path + ' not found');
-        return res.json();
-      })
+    function read(url) {
+      return fetch(url, { cache: 'no-store' })
+        .then(function (res) {
+          if (!res.ok) throw new Error(url + ' not found');
+          return res.json();
+        })
+        .then(function (data) {
+          if (!data || !Array.isArray(data.blocked)) throw new Error(url + ' is not valid');
+          return data;
+        });
+    }
+    return read(dataPrefix + 'kalendar.php?apartman=' + state.unit)
+      .catch(function () { return read(path); })
       .then(function (data) {
         state.blocked = new Set(data.blocked || []);
         state.lastUpdated = data.lastUpdated || null;
