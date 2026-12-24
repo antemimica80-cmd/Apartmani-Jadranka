@@ -1,9 +1,9 @@
 name: Sync Airbnb Calendars
 
-# Refreshes hr/smjestaj/apartmani-jadranka/data/availability-stan.json and
-# availability-istok.json once a day from each apartment's Airbnb iCal
-# export, so the booking calendars on the site always reflect current
-# availability without any manual updates.
+# Refreshes availability-stan.json and availability-istok.json on the
+# "kalendar" branch once a day from each apartment's Airbnb iCal export,
+# so the booking calendars on the site always reflect current availability
+# without any manual updates.
 #
 # ONE-TIME SETUP (repeat per apartment):
 #   1. In Airbnb, go to Hosting -> the listing (Stan or Istok) -> Calendar ->
@@ -61,17 +61,30 @@ jobs:
             node scripts/sync-airbnb-ical.mjs
           fi
 
-      - name: Commit updated availability
-        id: commit
+      # The dates go to the separate "kalendar" branch, read by
+      # hr/smjestaj/apartmani-jadranka/data/kalendar.php. A commit to main would
+      # redeploy the whole site on Hostinger, with a short interruption, so main
+      # gets a fresh fallback copy only once a month.
+      - name: Publish availability
         run: |
+          data=hr/smjestaj/apartmani-jadranka/data
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          if git diff --quiet -- hr/smjestaj/apartmani-jadranka/data/availability-stan.json hr/smjestaj/apartmani-jadranka/data/availability-istok.json; then
-            echo "No changes to commit."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
+          if git fetch --depth=1 origin kalendar; then
+            git worktree add -B kalendar ../kalendar FETCH_HEAD
           else
-            git add hr/smjestaj/apartmani-jadranka/data/availability-stan.json hr/smjestaj/apartmani-jadranka/data/availability-istok.json
-            git commit -m "Sync Airbnb availability"
-            git push
-            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git worktree add --orphan -b kalendar ../kalendar
+          fi
+          cp "$data"/availability-stan.json "$data"/availability-istok.json ../kalendar/
+          git -C ../kalendar add availability-stan.json availability-istok.json
+          if git -C ../kalendar diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git -C ../kalendar commit -m "Sync Airbnb availability"
+            git -C ../kalendar push origin kalendar
+          fi
+          if [ "$(date -u +%d)" = "01" ] && ! git diff --quiet -- "$data"; then
+            git add "$data"/availability-stan.json "$data"/availability-istok.json
+            git commit -m "Refresh the fallback copy of Airbnb availability"
+            git push origin HEAD:main
           fi
