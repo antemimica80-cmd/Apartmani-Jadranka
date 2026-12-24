@@ -3,6 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Osvježavanje otvara vrh stranice; isti kod je u src/layouts/BaseLayout.astro. -->
+  <script>
+  (function () {
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (!nav || nav.type !== 'reload' || !('scrollRestoration' in history)) return;
+    history.scrollRestoration = 'manual';
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    // Gumb „Natrag” i dalje vraća gosta na mjesto gdje je stao.
+    addEventListener('pagehide', function () { history.scrollRestoration = 'auto'; });
+    // Chrome pri osvježavanju svejedno vraća staro mjesto, pa ga poništavamo dok gost sam ne krene.
+    var geste = ['touchstart', 'pointerdown', 'wheel', 'keydown'];
+    function vrh() { if (scrollY) scrollTo({ top: 0, behavior: 'instant' }); }
+    function pusti() {
+      removeEventListener('scroll', vrh);
+      geste.forEach(function (g) { removeEventListener(g, pusti); });
+    }
+    addEventListener('scroll', vrh);
+    geste.forEach(function (g) { addEventListener(g, pusti, { passive: true }); });
+    addEventListener('load', function () { setTimeout(pusti, 1000); });
+  })();
+  </script>
   <title>Apartmani Jadranka Mimice | Seaside Accommodation on the Omiš Riviera</title>
   <meta name="description" content="Apartmani Jadranka in Mimice on the Omiš Riviera, Dalmatia, Croatia — two furnished seaside apartments with sea views, terraces, and air conditioning, just minutes' walk from the beach. Check availability and book directly.">
   <meta name="keywords" content="apartments Mimice, accommodation Omiš, apartments Omiš Riviera, seaside apartment Mimice, private accommodation Omiš, Dalmatia Croatia">
