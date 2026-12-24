@@ -32,6 +32,7 @@ ErrorDocument 404 /404.html
   RewriteRule ^(?:hr/smjestaj/apartmani-jadranka/)?images/favicon\.ico$ /favicon.ico [L]
   RewriteRule ^(?:hr/smjestaj/apartmani-jadranka/)?images/favicon-\d+x\d+\.png$ /favicon-96.png [L]
   RewriteRule ^(?:hr/smjestaj/apartmani-jadranka/)?images/apple-touch-icon\.png$ /apple-touch-icon.png [L]
+  RewriteRule ^apple-touch-icon(?:-\d+x\d+)?(?:-precomposed)?\.png$ /ikona-mimice-180.png [L]
   RewriteRule ^(images/[\w-]+\.(?:jpg|png|ico))$ /hr/smjestaj/apartmani-jadranka/$1 [L,R=301]
   RewriteRule ^index\.html$ /hr/ [L,R=302]
 
