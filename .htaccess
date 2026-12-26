@@ -34,11 +34,11 @@ ErrorDocument 404 /404.html
   RewriteRule ^(?:hr/smjestaj/apartmani-jadranka/)?images/apple-touch-icon\.png$ /apple-touch-icon.png [L]
   RewriteRule ^apple-touch-icon(?:-\d+x\d+)?(?:-precomposed)?\.png$ /ikona-mimice-180.png [L]
   RewriteRule ^(images/[\w-]+\.(?:jpg|png|ico))$ /hr/smjestaj/apartmani-jadranka/$1 [L,R=301]
-  RewriteRule ^index\.html$ /hr/ [L,R=302]
+  RewriteRule ^index\.html$ /hr/ [L,R=301]
 
   # ---------- Korijen → hrvatska verzija ----------
-  # Privremeno 302: preglednici ga ne pamte, pa se stara stranica može vratiti. Kad se nova potvrdi, staviti 301.
-  RewriteRule ^$ /hr/ [L,R=302]
+  # Trajno (301) od 26.12.2026.; stara stranica više se ne vraća.
+  RewriteRule ^$ /hr/ [L,R=301]
 
   # ---------- Kosa crta na kraju URL-a ----------
   # /hr/plaze → /hr/plaze/ (samo ako postoji odgovarajuća mapa)
