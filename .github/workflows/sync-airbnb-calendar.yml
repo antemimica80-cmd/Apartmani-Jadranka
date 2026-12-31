@@ -1,7 +1,7 @@
 name: Sync Airbnb Calendars
 
 # Refreshes availability-stan.json and availability-istok.json on the
-# "kalendar" branch once a day from each apartment's Airbnb iCal export,
+# "kalendar" branch every hour from each apartment's Airbnb iCal export,
 # so the booking calendars on the site always reflect current availability
 # without any manual updates.
 #
@@ -21,11 +21,17 @@ name: Sync Airbnb Calendars
 
 on:
   schedule:
-    - cron: '17 3 * * *'
+    # Every hour, so a new booking does not wait until the next day. GitHub may
+    # start scheduled runs late or skip some.
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# Two runs must not push to the "kalendar" branch at the same time.
+concurrency:
+  group: sync-airbnb-calendar
 
 jobs:
   sync:
@@ -64,7 +70,8 @@ jobs:
       # The dates go to the separate "kalendar" branch, read by
       # hr/smjestaj/apartmani-jadranka/data/kalendar.php. A commit to main would
       # redeploy the whole site on Hostinger, with a short interruption, so main
-      # gets a fresh fallback copy only once a month.
+      # gets a fresh fallback copy only once a month: in the first run on the 1st
+      # that finds a copy from an earlier month on main.
       - name: Publish availability
         run: |
           data=hr/smjestaj/apartmani-jadranka/data
@@ -83,7 +90,8 @@ jobs:
             git -C ../kalendar commit -m "Sync Airbnb availability"
             git -C ../kalendar push origin kalendar
           fi
-          if [ "$(date -u +%d)" = "01" ] && ! git diff --quiet -- "$data"; then
+          mjesec=$(date -u +%Y-%m)
+          if [ "$(date -u +%d)" = "01" ] && ! git diff --quiet -- "$data" && ! git show HEAD:"$data"/availability-stan.json | grep -q "\"lastUpdated\": \"$mjesec-"; then
             git add "$data"/availability-stan.json "$data"/availability-istok.json
             git commit -m "Refresh the fallback copy of Airbnb availability"
             git push origin HEAD:main
